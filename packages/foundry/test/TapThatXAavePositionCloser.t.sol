@@ -27,6 +27,8 @@ contract TapThatXAavePositionCloserTest is Test {
     address public owner = 0x59d4C5BE20B41139494b3F1ba2A745ad9e71B00B;
 
     function setUp() public {
+        // Fork Base Sepolia to interact with real Aave contracts
+        vm.createSelectFork(vm.envString("BASE_SEPOLIA_RPC_URL"));
         // Deploy position closer with Pool address and mock protocol
         closer = new TapThatXAavePositionCloser(AAVE_POOL, mockProtocol);
         pool = IPool(AAVE_POOL);
@@ -139,6 +141,7 @@ contract TapThatXAavePositionCloserTest is Test {
 
         // Test with zero owner
         vm.expectRevert(TapThatXAavePositionCloser.InvalidAddress.selector);
+        vm.prank(mockProtocol);
         closer.closePosition(address(0), config);
 
         // Test with zero collateral asset

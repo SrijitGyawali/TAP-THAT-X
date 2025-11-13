@@ -32,6 +32,8 @@ contract TapThatXAaveRebalancerTest is Test {
     uint256 constant INITIAL_DEBT = 28 * 10 ** 6; // Your USDT debt: 28.00 USDT
 
     function setUp() public {
+        // Fork Base Sepolia to interact with real Aave contracts
+        vm.createSelectFork(vm.envString("BASE_SEPOLIA_RPC_URL"));
         // Deploy rebalancer with Pool address and mock protocol
         rebalancer = new TapThatXAaveRebalancer(AAVE_POOL, mockProtocol);
         pool = IPool(AAVE_POOL);
@@ -117,6 +119,7 @@ contract TapThatXAaveRebalancerTest is Test {
 
         // Test with zero owner
         vm.expectRevert(TapThatXAaveRebalancer.InvalidAddress.selector);
+        vm.prank(mockProtocol);
         rebalancer.executeRebalance(address(0), config);
 
         // Test with zero collateral asset
@@ -207,7 +210,7 @@ contract TapThatXAaveRebalancerTest is Test {
         TapThatXAaveRebalancer.RebalanceConfig memory config = TapThatXAaveRebalancer.RebalanceConfig({
             collateralAsset: WETH,
             debtAsset: USDT,
-            targetHealthFactor: 1.3e18, // Lower target means less debt to repay
+            targetHealthFactor: 1.6e18, // Higher target than current HF to force rebalancing
             maxSlippage: 100
         });
 

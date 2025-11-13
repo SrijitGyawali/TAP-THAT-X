@@ -51,7 +51,7 @@ contract TapThatXBridgeETHViaWETHTest is Test {
 
         // Protocol calls unwrapAndBridgeDual (50/50 split)
         vm.prank(address(protocol));
-        bridgeExtension.unwrapAndBridgeDual(user, recipient, amount, 200000, 200000);
+        bridgeExtension.unwrapAndBridgeDual(user, 200000, 200000);
 
         // Verify WETH was pulled from user
         assertEq(IWETH(WETH_SEPOLIA).balanceOf(user), 0);
@@ -62,34 +62,22 @@ contract TapThatXBridgeETHViaWETHTest is Test {
 
     function testOnlyProtocolCanCall() public {
         vm.expectRevert("Only protocol can call");
-        bridgeExtension.unwrapAndBridgeDual(user, recipient, 0.01 ether, 200000, 200000);
+        bridgeExtension.unwrapAndBridgeDual(user, 200000, 200000);
     }
 
     function testRevertInvalidOwner() public {
         vm.prank(address(protocol));
         vm.expectRevert("Invalid owner");
-        bridgeExtension.unwrapAndBridgeDual(address(0), recipient, 0.01 ether, 200000, 200000);
+        bridgeExtension.unwrapAndBridgeDual(address(0), 200000, 200000);
     }
 
-    function testRevertInvalidRecipient() public {
+    function testRevertNoWethBalance() public {
         vm.prank(address(protocol));
-        vm.expectRevert("Invalid recipient");
-        bridgeExtension.unwrapAndBridgeDual(user, address(0), 0.01 ether, 200000, 200000);
+        vm.expectRevert("No WETH balance available");
+        bridgeExtension.unwrapAndBridgeDual(user, 200000, 200000);
     }
 
-    function testRevertZeroAmount() public {
-        vm.prank(address(protocol));
-        vm.expectRevert("Amount must be > 0");
-        bridgeExtension.unwrapAndBridgeDual(user, recipient, 0, 200000, 200000);
-    }
-
-    function testRevertOddAmount() public {
-        vm.prank(address(protocol));
-        vm.expectRevert("Amount must be even for 50/50 split");
-        bridgeExtension.unwrapAndBridgeDual(user, recipient, 0.001 ether, 200000, 200000);
-    }
-
-    function testRevertWETHTransferFails() public {
+    function testRevertNoAllowance() public {
         uint256 amount = 0.01 ether;
 
         // User wraps ETH but doesn't approve
@@ -99,8 +87,8 @@ contract TapThatXBridgeETHViaWETHTest is Test {
 
         // Protocol calls without approval
         vm.prank(address(protocol));
-        vm.expectRevert("WETH transfer failed");
-        bridgeExtension.unwrapAndBridgeDual(user, recipient, amount, 200000, 200000);
+        vm.expectRevert("No WETH allowance for bridge");
+        bridgeExtension.unwrapAndBridgeDual(user, 200000, 200000);
     }
 
     function testReceiveOnlyFromWETH() public {
@@ -124,7 +112,6 @@ contract TapThatXBridgeETHViaWETHTest is Test {
         vm.expectEmit(true, true, false, true);
         emit TapThatXBridgeETHViaWETH.ETHBridgedViaWETH(
             user,
-            recipient,
             amount / 2,
             amount / 2,
             200000,
@@ -132,6 +119,6 @@ contract TapThatXBridgeETHViaWETHTest is Test {
         );
 
         vm.prank(address(protocol));
-        bridgeExtension.unwrapAndBridgeDual(user, recipient, amount, 200000, 200000);
+        bridgeExtension.unwrapAndBridgeDual(user, 200000, 200000);
     }
 }
