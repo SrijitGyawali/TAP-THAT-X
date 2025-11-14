@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Wallet, Zap } from "lucide-react";
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, Wallet, Zap } from "lucide-react";
 import { formatEther } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { StepIndicator } from "~~/components/StepIndicator";
@@ -9,6 +9,7 @@ import { UnifiedNavigation } from "~~/components/UnifiedNavigation";
 import deployedContracts from "~~/contracts/deployedContracts";
 import { useGaslessRelay } from "~~/hooks/useGaslessRelay";
 import { useHaloChip } from "~~/hooks/useHaloChip";
+import { getBlockExplorerTxLink } from "~~/utils/scaffold-eth/networks";
 
 type FlowState = "idle" | "detecting" | "authorizing" | "executing" | "success" | "error";
 
@@ -37,6 +38,7 @@ export default function ExecutePage() {
     value: bigint;
     isActive: boolean;
   } | null>(null);
+  const [txHash, setTxHash] = useState<string | null>(null);
 
   const { signMessage, signTypedData, isLoading } = useHaloChip();
   const { relayExecuteTap } = useGaslessRelay();
@@ -145,7 +147,7 @@ export default function ExecutePage() {
       setFlowState("executing");
       setStatusMessage("Executing action on blockchain...");
 
-      await relayExecuteTap({
+      const result = await relayExecuteTap({
         owner: address,
         chip: detectedChipAddress,
         chipSignature: chipSig.signature,
@@ -153,6 +155,11 @@ export default function ExecutePage() {
         nonce,
         value: config.value,
       });
+
+      // Store transaction hash
+      if (result.transactionHash) {
+        setTxHash(result.transactionHash);
+      }
 
       setStatusMessage("");
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -170,6 +177,7 @@ export default function ExecutePage() {
     setFlowState("idle");
     setStatusMessage("");
     setActionPreview(null);
+    setTxHash(null);
   };
 
   const allComplete = flowState === "success";
@@ -283,10 +291,34 @@ export default function ExecutePage() {
 
             {/* Success State */}
             {flowState === "success" && (
-              <div className="text-center py-4 fade-in">
+              <div className="text-center py-4 fade-in space-y-4">
                 <CheckCircle2 className="h-8 w-8 text-success mx-auto mb-3" />
                 <p className="text-lg font-semibold text-base-content mb-2">Execution Complete!</p>
                 {actionPreview && <p className="text-sm text-base-content/70">{actionPreview.description}</p>}
+
+                {/* Transaction Hash Display */}
+                {txHash && (
+                  <div className="mt-4 p-4 bg-base-200/50 rounded-lg border border-base-300/50">
+                    <p className="text-xs font-semibold text-base-content/70 mb-2">Transaction Hash</p>
+                    <div className="flex items-center justify-center gap-2">
+                      <p className="text-xs font-mono text-base-content break-all">{txHash}</p>
+                      {getBlockExplorerTxLink(chainId, txHash) && (
+                        <a
+                          href={getBlockExplorerTxLink(chainId, txHash)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:text-primary/80 flex-shrink-0"
+                          title="View on block explorer"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-xs text-base-content/50 mt-2">
+                      💡 This is a gasless transaction - the relayer paid for gas. View it on the block explorer above.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>

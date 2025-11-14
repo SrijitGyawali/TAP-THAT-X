@@ -2,13 +2,20 @@ import { getChainName } from "./chainHelpers";
 import { query } from "./db";
 import webpush from "web-push";
 
-// Initialize web-push with VAPID keys
-const vapidPublicKey = process.env.VAPID_PUBLIC_KEY!;
-const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY!;
-const vapidSubject = process.env.VAPID_SUBJECT!;
+// Initialize web-push with VAPID keys (only if configured)
+const vapidPublicKey = process.env.VAPID_PUBLIC_KEY;
+const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
+const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@tapthatx.com";
 
-// Configure VAPID details for web-push
-webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+// Configure VAPID details for web-push only if keys are provided
+// This allows the app to work without push notifications configured
+if (vapidPublicKey && vapidPrivateKey) {
+  try {
+    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+  } catch (error) {
+    console.warn("Failed to configure VAPID keys for push notifications:", error);
+  }
+}
 
 /**
  * Bridge notification payload structure
@@ -64,10 +71,10 @@ export async function sendBridgeNotification(userAddress: string, payload: Bridg
 
 /**
  * Get VAPID public key for client-side subscription
- * @returns VAPID public key
+ * @returns VAPID public key or empty string if not configured
  */
 export function getVapidPublicKey(): string {
-  return vapidPublicKey;
+  return vapidPublicKey || "";
 }
 
 /**

@@ -62,6 +62,31 @@ export default function ApprovePage() {
   // Hardcoded Base Sepolia WETH address
   const WETH = "0x4200000000000000000000000000000000000006";
 
+  // Common tokens by network (for pre-approval before configuration)
+  const COMMON_TOKENS: Record<number, Array<{ address: string; symbol: string; name: string }>> = {
+    84532: [
+      // Base Sepolia
+      {
+        address: "0xb090ae6dd89b25d1b79718853c439d1354bf62c5", // MockUSDC
+        symbol: "USDC",
+        name: "Mock USDC",
+      },
+      {
+        address: "0x4200000000000000000000000000000000000006", // WETH
+        symbol: "WETH",
+        name: "Wrapped Ether",
+      },
+    ],
+    11155111: [
+      // Sepolia
+      {
+        address: "0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9", // WETH Sepolia
+        symbol: "WETH",
+        name: "Wrapped Ether",
+      },
+    ],
+  };
+
   // Detect tokens from user configurations and check approval status
   useEffect(() => {
     const detectConfiguredTokens = async () => {
@@ -154,6 +179,26 @@ export default function ApprovePage() {
               tokenAddress: WETH_SEPOLIA,
               spenderAddress: BRIDGE_EXTENSION_ADDRESS,
               spenderName: "Bridge Extension",
+              actionType: "erc20-transfer",
+            });
+          }
+        }
+
+        // Add common tokens for pre-approval (even if not configured yet)
+        const commonTokens = COMMON_TOKENS[chainId] || [];
+        for (const token of commonTokens) {
+          // Only add if not already in list and Protocol is available
+          const alreadyExists = approvalsList.some(
+            a =>
+              a.tokenAddress.toLowerCase() === token.address.toLowerCase() &&
+              a.spenderAddress.toLowerCase() === PROTOCOL_ADDRESS.toLowerCase(),
+          );
+
+          if (!alreadyExists && PROTOCOL_ADDRESS) {
+            approvalsList.push({
+              tokenAddress: token.address,
+              spenderAddress: PROTOCOL_ADDRESS,
+              spenderName: "TapThatX Protocol",
               actionType: "erc20-transfer",
             });
           }
@@ -406,7 +451,7 @@ export default function ApprovePage() {
             </div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-base-content mb-1">Token Approvals</h1>
             <p className="text-xs sm:text-sm text-base-content/70">
-              Manage spending permissions for your configured tokens
+              Approve tokens for tap-to-pay. You can approve common tokens now, or wait until you configure actions.
             </p>
           </div>
 
@@ -439,7 +484,10 @@ export default function ApprovePage() {
             <div className="text-center py-8 space-y-3">
               <CheckCircle2 className="h-12 w-12 text-success/60 mx-auto" />
               <p className="text-base-content/70 font-medium">No approvals needed</p>
-              <p className="text-xs text-base-content/50">All configured tokens are already approved</p>
+              <p className="text-xs text-base-content/50">
+                All tokens are already approved. Approve tokens here before configuring actions, or they&apos;ll appear
+                automatically when you configure.
+              </p>
             </div>
           )}
 
@@ -452,7 +500,7 @@ export default function ApprovePage() {
                 </p>
                 {tokenApprovals.some(t => !t.isApproved) && (
                   <p className="text-xs text-base-content/50 mt-1">
-                    💡 Approve each token individually to enable tap-to-pay
+                    💡 Approve tokens now to use them later. Common tokens (USDC, WETH) are shown for convenience.
                   </p>
                 )}
               </div>

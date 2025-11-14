@@ -10,6 +10,28 @@ export const maxDuration = 30;
 // Relayer private key from environment
 const RELAYER_PRIVATE_KEY = process.env.RELAYER_PRIVATE_KEY;
 
+// Helper function to validate and normalize private key
+function validateAndNormalizePrivateKey(privateKey: string | undefined): `0x${string}` {
+  if (!privateKey) {
+    throw new Error("RELAYER_PRIVATE_KEY environment variable is not set");
+  }
+
+  // Trim whitespace
+  const trimmed = privateKey.trim();
+
+  // Ensure it starts with 0x
+  const normalized = trimmed.startsWith("0x") ? trimmed : `0x${trimmed}`;
+
+  // Validate format: should be 0x followed by 64 hex characters (32 bytes)
+  if (!/^0x[a-fA-F0-9]{64}$/.test(normalized)) {
+    throw new Error(
+      `Invalid RELAYER_PRIVATE_KEY format. Expected 0x followed by 64 hex characters, got ${normalized.length - 2} characters.`,
+    );
+  }
+
+  return normalized as `0x${string}`;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -31,8 +53,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required parameters" }, { status: 400 });
     }
 
-    if (!RELAYER_PRIVATE_KEY) {
-      return NextResponse.json({ error: "Relayer not configured" }, { status: 500 });
+    // Validate and normalize private key
+    let normalizedPrivateKey: `0x${string}`;
+    try {
+      normalizedPrivateKey = validateAndNormalizePrivateKey(RELAYER_PRIVATE_KEY);
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Relayer private key validation failed" },
+        { status: 500 },
+      );
     }
 
     // Get contracts for the specified chain
@@ -48,7 +77,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Setup wallet client
-    const account = privateKeyToAccount(RELAYER_PRIVATE_KEY as `0x${string}`);
+    const account = privateKeyToAccount(normalizedPrivateKey);
     const rpcUrl = getAlchemyHttpUrl(chainId) || chainConfig.rpcUrls.default.http[0];
 
     const client = createWalletClient({

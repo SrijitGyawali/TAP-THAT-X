@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Settings, Wallet } from "lucide-react";
-import { parseEther } from "viem";
+import { getAddress, isAddress, parseEther } from "viem";
 import { useAccount, useChainId, useReadContract, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { UnifiedNavigation } from "~~/components/UnifiedNavigation";
 import deployedContracts from "~~/contracts/deployedContracts";
@@ -187,17 +187,44 @@ export default function ConfigurePage() {
       if (!template) throw new Error("Invalid template");
 
       let callDataResult;
+      let checksummedChipAddress: `0x${string}` | undefined;
 
       if (template.id === "erc20-transfer") {
-        if (!tokenAddress || !recipient || !amount) {
-          throw new Error("Please fill in all fields");
+        const missingFields: string[] = [];
+        if (!selectedChip) missingFields.push("Chip selection");
+        if (!tokenAddress) missingFields.push("Token Address");
+        if (!recipient) missingFields.push("Recipient Address");
+        if (!amount) missingFields.push("Amount");
+
+        if (missingFields.length > 0) {
+          throw new Error(`Please fill in: ${missingFields.join(", ")}`);
         }
+
+        // Validate and normalize addresses
+        const normalizedTokenAddress = tokenAddress.trim();
+        const normalizedRecipient = recipient.trim();
+        const normalizedChipAddress = selectedChip.trim();
+
+        if (!isAddress(normalizedTokenAddress)) {
+          throw new Error(`Invalid token address: ${normalizedTokenAddress}. Must be a valid Ethereum address.`);
+        }
+        if (!isAddress(normalizedRecipient)) {
+          throw new Error(`Invalid recipient address: ${normalizedRecipient}. Must be a valid Ethereum address.`);
+        }
+        if (!isAddress(normalizedChipAddress)) {
+          throw new Error(`Invalid chip address: ${normalizedChipAddress}. Must be a valid Ethereum address.`);
+        }
+
+        // Normalize addresses to checksummed format
+        const checksummedTokenAddress = getAddress(normalizedTokenAddress);
+        const checksummedRecipient = getAddress(normalizedRecipient);
+        checksummedChipAddress = getAddress(normalizedChipAddress) as `0x${string}`;
 
         const amountBigInt = formatTokenAmount(amount, tokenDecimals);
         callDataResult = template.buildCallData({
-          tokenAddress: tokenAddress as `0x${string}`,
-          from: address,
-          to: recipient as `0x${string}`,
+          tokenAddress: checksummedTokenAddress,
+          from: address!,
+          to: checksummedRecipient,
           amount: amountBigInt,
         });
       } else if (template.id === "aave-rebalance") {
@@ -269,13 +296,20 @@ export default function ConfigurePage() {
       setFlowState("submitting");
       setStatusMessage("Please confirm the transaction in your wallet...");
 
+      // Use the already validated and checksummed chip address, or validate it now
+      const chipAddressForContract = checksummedChipAddress
+        ? checksummedChipAddress
+        : isAddress(selectedChip.trim())
+          ? getAddress(selectedChip.trim())
+          : selectedChip.trim();
+
       writeContract(
         {
           address: configurationAddress,
           abi: configurationAbi,
           functionName: "setConfiguration",
           args: [
-            selectedChip as `0x${string}`,
+            chipAddressForContract as `0x${string}`,
             callDataResult.target,
             callDataResult.callData,
             callDataResult.value || 0n,
