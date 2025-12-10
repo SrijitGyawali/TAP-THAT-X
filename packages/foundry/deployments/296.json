@@ -1,0 +1,8 @@
+{
+  "0x76d10a7aab9F6D387Bf0F5149CC8065Ce138D4c3": "TapThatXConfiguration",
+  "0x7B876A31f77a4D3d26d4DfD7D5f931C0de144654": "TapThatXRegistry",
+  "0x94446A5c4a1e50Bd12f326708E7984642E1bBBC4": "TapThatXExecutor",
+  "0x9f56f9632549f42e1A1BFAD9d8a402B49aE7BDF1": "TapThatXPaymentTerminal",
+  "0xFDF768d10A0226b8Bbe2727A6080988148941dbc": "TapThatXProtocol",
+  "networkName": "arbitrum"
+}

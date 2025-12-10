@@ -653,3 +653,15 @@ require(registry.hasChip(owner, chip), "Ownership validation");
 
 This summary provides all the essential information needed to implement TapThatX on Hedera. The core architecture and flows remain the same; the main adaptations are in the blockchain interaction layer (Hedera SDK instead of Viem/Wagmi) and signature format (Hedera's Ed25519 instead of ECDSA).
 
+
+
+
+
+
+
+
+
+
+
+
+

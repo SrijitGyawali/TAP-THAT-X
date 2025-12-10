@@ -23,6 +23,7 @@
   "dependencies": {
     "@arx-research/libhalo": "^1.15.0",
     "@avail-project/nexus-core": "^0.0.1",
+    "@hashgraph/sdk": "^2.47.0",
     "@heroicons/react": "~2.1.5",
     "@radix-ui/react-progress": "^1.1.7",
     "@radix-ui/react-separator": "^1.1.7",

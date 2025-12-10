@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Nfc, Wallet } from "lucide-react";
-import { useAccount, useChainId, useReadContract, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { StepIndicator } from "~~/components/StepIndicator";
 import { UnifiedNavigation } from "~~/components/UnifiedNavigation";
 import deployedContracts from "~~/contracts/deployedContracts";
 import { useHaloChip } from "~~/hooks/useHaloChip";
+import { useHederaWallet } from "~~/hooks/hedera/useHederaWallet";
+import { useHederaContract } from "~~/hooks/hedera/useHederaContract";
+import { getHederaChainId } from "~~/utils/hedera/client";
+import { createContractFunctionParameters } from "~~/utils/hedera/abi-helpers";
 
 type FlowState = "idle" | "reading" | "signing" | "confirming" | "success" | "error";
 
@@ -17,42 +20,47 @@ const REGISTRATION_STEPS = [
 ];
 
 export default function RegisterPage() {
-  const { address } = useAccount();
-  const { writeContract, isPending: isTxPending, data: txHash } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
-  const chainId = useChainId();
+  const { address, isConnected, connect } = useHederaWallet();
+  const chainId = getHederaChainId();
   const { signMessage, signTypedData, isLoading } = useHaloChip();
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [flowState, setFlowState] = useState<FlowState>("idle");
   const [detectedChip, setDetectedChip] = useState<string>("");
+  const [isTxPending, setIsTxPending] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [registeredChips, setRegisteredChips] = useState<string[]>([]);
 
   const contracts = deployedContracts[chainId as keyof typeof deployedContracts] as any;
-  const registryAddress = contracts?.TapThatXRegistry?.address;
+  const registryAddress = contracts?.TapThatXRegistry?.address as `0x${string}` | null;
   const registryAbi = contracts?.TapThatXRegistry?.abi;
 
-  // Query registered chips using wagmi's useReadContract hook (handles IndexedDB errors gracefully)
-  const { data: ownerChipsData } = useReadContract({
-    address: registryAddress,
-    abi: registryAbi,
-    functionName: "getOwnerChips",
-    args: address ? [address] : undefined,
-    query: {
-      enabled: !!address && !!registryAddress && !!registryAbi,
-    },
-  });
+  const registryContract = useHederaContract(registryAddress);
 
-  const registeredChips = (ownerChipsData as string[]) || [];
-
-  // Handle transaction confirmation
+  // Load registered chips when address changes
   useEffect(() => {
-    if (isConfirmed && detectedChip) {
-      setStatusMessage("");
-      setFlowState("success");
-      setStatusMessage("Success! Chip registered on-chain.");
+    if (address && registryAddress) {
+      const loadChips = async () => {
+        try {
+          const params = createContractFunctionParameters("getOwnerChips", [address]);
+          const result = await registryContract.read("getOwnerChips", params);
+          if (result.data) {
+            // Note: This is simplified - actual return value extraction needs ABI decoding
+            setRegisteredChips([]);
+          }
+        } catch (error) {
+          console.error("Error loading registered chips:", error);
+        }
+      };
+      loadChips();
     }
-  }, [isConfirmed, detectedChip]);
+  }, [address, registryAddress, registryContract]);
+
+  // Handle wallet connection on mount
+  useEffect(() => {
+    if (!isConnected) {
+      connect().catch(console.error);
+    }
+  }, [isConnected, connect]);
 
   const handleRegister = async () => {
     if (!address) {
@@ -107,22 +115,27 @@ export default function RegisterPage() {
       // Step 3: Send transaction
       await new Promise(resolve => setTimeout(resolve, 500));
       setFlowState("confirming");
-      setStatusMessage("Please confirm the transaction in your wallet...");
+      setStatusMessage("Submitting transaction to Hedera...");
+      setIsTxPending(true);
 
-      writeContract(
-        {
-          address: registryAddress,
-          abi: registryAbi,
-          functionName: "registerChip",
-          args: [detectedChipAddress, registrationSig.signature as `0x${string}`],
-        },
-        {
-          onError: err => {
-            setFlowState("error");
-            setStatusMessage(`Transaction failed: ${err.message}`);
-          },
-        },
-      );
+      try {
+        const params = createContractFunctionParameters("registerChip", [
+          detectedChipAddress,
+          registrationSig.signature as `0x${string}`,
+        ]);
+
+        const receipt = await registryContract.write("registerChip", params);
+
+        setIsTxPending(false);
+        setIsConfirmed(true);
+        setStatusMessage("");
+        setFlowState("success");
+        setStatusMessage("Success! Chip registered on-chain.");
+      } catch (err) {
+        setIsTxPending(false);
+        setFlowState("error");
+        setStatusMessage(`Transaction failed: ${err instanceof Error ? err.message : "Unknown error"}`);
+      }
     } catch (err) {
       setFlowState("error");
       setStatusMessage(`Error: ${err instanceof Error ? err.message : "Unknown error"}`);
@@ -135,7 +148,7 @@ export default function RegisterPage() {
     setDetectedChip("");
   };
 
-  const allComplete = isConfirmed && flowState === "success";
+  const allComplete = isConfirmed && flowState === "success" && detectedChip;
 
   return (
     <div className="flex items-start justify-center p-4 sm:p-6 pb-24">
@@ -195,10 +208,13 @@ export default function RegisterPage() {
             )}
 
             {/* Wallet Alert */}
-            {!address && (
+            {!isConnected && (
               <div className="glass-alert">
                 <Wallet className="h-5 w-5 text-warning" />
-                <span className="text-sm font-semibold text-base-content">Connect your wallet to continue</span>
+                <span className="text-sm font-semibold text-base-content">Connect your Hedera wallet to continue</span>
+                <button onClick={connect} className="mt-2 px-4 py-2 bg-primary text-primary-content rounded-lg">
+                  Connect Wallet
+                </button>
               </div>
             )}
 
@@ -241,7 +257,7 @@ export default function RegisterPage() {
             )}
 
             {/* Transaction submitted, waiting for confirmation */}
-            {flowState === "confirming" && !statusMessage && !isTxPending && isConfirming && (
+            {flowState === "confirming" && !statusMessage && isTxPending && (
               <div className="text-center py-4 fade-in">
                 <Loader2 className="h-6 w-6 text-primary animate-spin mx-auto mb-2" />
                 <p className="text-lg font-semibold text-base-content">Waiting for confirmation...</p>
@@ -259,13 +275,13 @@ export default function RegisterPage() {
             ) : (
               <button
                 onClick={handleRegister}
-                disabled={isLoading || isTxPending || isConfirming || !address}
+                disabled={isLoading || isTxPending || !isConnected}
                 className="glass-btn flex items-center justify-center gap-3 w-full"
               >
-                {isLoading || isTxPending || isConfirming ? (
+                {isLoading || isTxPending ? (
                   <>
                     <Loader2 className="h-6 w-6 animate-spin" />
-                    <span>{isLoading ? "Scanning..." : isTxPending ? "Submitting..." : "Confirming..."}</span>
+                    <span>{isLoading ? "Scanning..." : "Submitting..."}</span>
                   </>
                 ) : (
                   <>

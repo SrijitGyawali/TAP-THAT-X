@@ -1,8 +1,10 @@
-import { useChainId } from "wagmi";
+import { getHederaNetwork } from "~~/utils/hedera/client";
 
+/**
+ * Hook for gasless relay execution on Hedera
+ * Note: For Hedera, we use network from environment, not chainId from wallet
+ */
 export function useGaslessRelay() {
-  const chainId = useChainId();
-
   const relayExecuteTap = async (executeData: {
     owner: string;
     chip: string;
@@ -11,13 +13,15 @@ export function useGaslessRelay() {
     nonce: string;
     value?: bigint;
   }) => {
+    // For Hedera, we don't need chainId from wallet
+    // The network is determined by HEDERA_NETWORK environment variable
     const response = await fetch("/api/relay-execute-tap", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...executeData,
         value: executeData.value?.toString(),
-        chainId,
+        // chainId is optional for Hedera - backend will use HEDERA_NETWORK env var
       }),
     });
 

@@ -15,7 +15,7 @@ import { TapThatXPaymentTerminal } from "../contracts/extensions/TapThatXPayment
 
 /**
  * @notice Chain-specific deploy script for Tap That X Protocol
- * @dev Supports Sepolia (bridge testing + PYUSD) and Base Sepolia (full features)
+ * @dev Supports Sepolia (bridge testing + PYUSD), Base Sepolia (full features), and Hedera (HSCS)
  *
  * Sepolia (11155111):
  *   1. TapThatXRegistry - Chip registration and ownership
@@ -32,19 +32,29 @@ import { TapThatXPaymentTerminal } from "../contracts/extensions/TapThatXPayment
  *   7. TapThatXAaveRebalancer - Aave position rebalancer
  *   8. TapThatXAavePositionCloser - Aave position closer
  *
+ * Hedera Testnet (296):
+ *   1-4. Core contracts (same as above)
+ *   5. TapThatXPaymentTerminal - Payment terminal
+ *
+ * Hedera Mainnet (295):
+ *   1-4. Core contracts (same as above)
+ *   5. TapThatXPaymentTerminal - Payment terminal
+ *
  * Usage:
  *   forge script script/Deploy.s.sol --rpc-url sepolia --broadcast      # Sepolia
  *   forge script script/Deploy.s.sol --rpc-url base-sepolia --broadcast # Base Sepolia
+ *   forge script script/Deploy.s.sol --rpc-url hedera-testnet --broadcast # Hedera Testnet
+ *   forge script script/Deploy.s.sol --rpc-url hedera-mainnet --broadcast # Hedera Mainnet
  */
 contract Deploy is ScaffoldETHDeploy {
     // Production USDC addresses for mainnet chains
 
 
     function run() external ScaffoldEthDeployerRunner {
-        // Only deploy on Sepolia (bridge testing) or Base Sepolia (full features)
+        // Support Sepolia, Base Sepolia, and Hedera networks
         require(
-            block.chainid == 11155111 || block.chainid == 84532,
-            "Deploy: Only supported on Sepolia (11155111) or Base Sepolia (84532)"
+            block.chainid == 11155111 || block.chainid == 84532 || block.chainid == 296 || block.chainid == 295,
+            "Deploy: Only supported on Sepolia (11155111), Base Sepolia (84532), Hedera Testnet (296), or Hedera Mainnet (295)"
         );
 
         // Deploy TapThatXRegistry
@@ -125,6 +135,13 @@ contract Deploy is ScaffoldETHDeploy {
             TapThatXAavePositionCloser closer = new TapThatXAavePositionCloser(aavePool, address(protocol));
             console.log("TapThatXAavePositionCloser deployed at:", address(closer));
             deployments.push(Deployment({ name: "TapThatXAavePositionCloser", addr: address(closer) }));
+        }
+
+        // For Hedera networks, deploy minimal set (core contracts only)
+        if (block.chainid == 296 || block.chainid == 295) {
+            console.log("\n=== Hedera Deployment ===");
+            console.log("Network:", block.chainid == 296 ? "Hedera Testnet" : "Hedera Mainnet");
+            console.log("Core contracts deployed successfully");
         }
 
         console.log("\n=== Tap That X Protocol Deployed ===");

@@ -30,6 +30,12 @@ scroll = "https://rpc.scroll.io"
 pgn = "https://rpc.publicgoods.network"
 pgnTestnet = "https://sepolia.publicgoods.network"
 
+# Hedera Networks
+# Note: Hedera uses JSON-RPC compatible endpoints for HSCS (Hedera Smart Contract Service)
+# Testnet: https://testnet.hashio.io/api
+# Mainnet: https://mainnet.hashio.io/api
+hedera-testnet = "https://testnet.hashio.io/api"
+hedera-mainnet = "https://mainnet.hashio.io/api"
 
 localhost = "http://127.0.0.1:8545"
 
